@@ -16,4 +16,6 @@
 .take-row select{flex:1;min-width:0}
 @media(max-width:1100px){.recording-library{grid-column:1/-1}}
 #mode-instruction,#mumbling-guide{white-space:pre-line}
+.session-settings .drive-fields label{display:block}
+.drive-fields{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;min-width:0}.drive-fields input{width:100%;min-width:0}.drive-fields button{margin-top:10px;max-width:100%;white-space:normal}.drive-fields p{margin-top:8px;overflow-wrap:anywhere}.export-actions{display:flex;flex-wrap:wrap;gap:10px}.export-actions button{white-space:normal;max-width:100%}#export-status{overflow-wrap:anywhere}@media(max-width:650px){.drive-fields{grid-column:1/-1}.export-actions{flex-direction:column}.export-actions button{justify-content:center}}
 .assessment-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 12px}.assessment-actions .muted{overflow-wrap:anywhere;flex:1;min-width:140px}.review-fields.rating-fields{grid-template-columns:minmax(120px,1fr) minmax(0,2fr)}@media(max-width:650px){.review-fields.rating-fields{grid-template-columns:1fr}}

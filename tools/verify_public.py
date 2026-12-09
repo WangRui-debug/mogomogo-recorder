@@ -1,12 +1,13 @@
 """Fail deployment if files outside the reviewed public asset set are present."""
 import hashlib
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / 'site'
 EXPECTED = {
-    'index.html', 'app.js', 'spectrum.js', 'spectrum.css', 'styles.css', 'public.css', 'recorder-worklet.js',
+    'index.html', 'app.js', 'spectrum.js', 'spectrum.css', 'styles.css', 'public.css', 'recorder-worklet.js', 'drive-config.js', 'drive-upload.js',
     '.nojekyll', 'robots.txt', 'assets/script.json', 'assets/script.txt', 'assets/script-15.json',
     'vendor/lucide.min.js', 'vendor/lucide-LICENSE', 'vendor/jszip.min.js', 'vendor/jszip-LICENSE',
 }
@@ -54,6 +55,8 @@ def main():
     assert hashlib.sha256(source).hexdigest() == script['script_sha256']
     assert source.decode('utf-8') == script['source_text']
     assert 'noindex' in (SITE / 'index.html').read_text(encoding='utf-8')
+    config = (SITE / 'drive-config.js').read_text(encoding='utf-8')
+    assert re.fullmatch(r"//[^\n]*\nwindow.RECORDER_DRIVE_CONFIG = Object.freeze\(\{ endpoint: '(?:https://script\.google\.com/macros/s/[A-Za-z0-9_-]+/exec)?' \}\);\n", config), 'Public Drive configuration must contain only a deployment URL, never credentials.'
     print(f'PASS: {len(actual)} public assets, 22 sentences plus legacy 15-sentence script, no reference recordings or private assets.')
 
 

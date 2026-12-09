@@ -1,4 +1,4 @@
-/* Local-only PCM recording. No audio is uploaded to the server. */
+/* PCM recording stays local until the operator explicitly sends a ZIP to Drive. */
 'use strict';
 
 const STORAGE_PREFIX = `mogomogo-public:${location.pathname.replace(/index\.html$/, '')}:`;
@@ -11,6 +11,32 @@ const state = {
   practiceURL: null, micSettings: null, tabBlocked: false, unsaved: null, attempt: 0,
 };
 const sentenceCount = () => state.script?.sentences.length || 0;
+const drive = new RecorderDrive(window.RECORDER_DRIVE_CONFIG);
+function updateDriveControls() {
+  const registered = drive.registered(state.session);
+  $('drive-code').disabled = locked() || !drive.enabled;
+  $('drive-register').disabled = locked() || !drive.enabled || registered;
+  $('drive-status').textContent = !drive.enabled ? 'Drive連携：管理者の設定待ち'
+    : registered ? `クラウド登録済み：${state.session.speakerId}` : 'クラウド未登録';
+  const receipt = drive.credentials(state.session)?.receipt;
+  $('drive-receipt').textContent = receipt ? `前回の送信完了：${new Date(receipt.savedAt).toLocaleString('ja-JP')}` : '';
+  $('speaker-id').disabled ||= registered;
+  $('record-button').disabled ||= drive.enabled && !registered;
+  $('confirm-drive').hidden = !drive.enabled;
+  $('confirm-drive').disabled = locked() || !registered;
+}
+async function registerDriveSpeaker() {
+  await drive.reserve(state.session, $('drive-code').value.trim());
+  toast('話者IDをクラウド登録しました。録音を開始できます。');
+}
+async function sendDriveZip(blob, count) {
+  $('export-status').textContent = 'Driveへ送信中… 0%';
+  const receipt = await drive.upload(blob, state.session, $('drive-code').value.trim(), (percent) => {
+    $('export-status').textContent = `Driveへ送信中… ${percent}%`;
+  });
+  $('export-status').textContent = `Drive保存完了：${receipt.filename}（${count}テイク）`;
+  toast('Driveへの保存が完了しました。');
+}
 const recordingCount = () => sentenceCount() * 2;
 const matchesScript = (script, hash) => script && (script.script_sha256 === hash || script.compatible_script_sha256?.includes(hash));
 function sessionScript(session) {
@@ -367,7 +393,7 @@ function updateControls() {
   const review = chosenTake();
   $('trim-take-toggle').disabled = lock || Boolean(state.unsaved) || !review || (review.originalWave?.duration || review.duration) < 1;
   $('download-original').disabled = lock || !review?.originalWave;
-  $('speaker-id').disabled = lock || state.takes.length > 0;
+  $('speaker-id').disabled = lock || (state.takes.length > 0 && !drive.enabled);
   if (state.unsaved) {
     for (const id of ['new-session', 'session-select', 'mode-h', 'mode-m', 'previous', 'next', 'take-select']) $(id).disabled = true;
     document.querySelectorAll('.sentence-item').forEach((button) => { button.disabled = true; });
@@ -388,6 +414,7 @@ function updateControls() {
   $('previous').disabled ||= state.index === 0 && state.mode === 'H';
   $('next').disabled ||= state.index === sentenceCount() - 1 && state.mode === 'M';
   document.body.classList.toggle('recording', state.phase === 'recording');
+  updateDriveControls();
 }
 async function action(operation) {
   if (locked()) return;
@@ -465,6 +492,9 @@ async function connectMicrophone() {
 function pausePlayers() { document.querySelectorAll('audio').forEach((audio) => audio.pause()); }
 async function startRecording(purpose) {
   if (locked() || state.unsaved) return;
+  if (purpose === 'take' && drive.enabled && !drive.registered(state.session)) {
+    error('先に話者IDをクラウド登録してください。'); return;
+  }
   if (!confirmRatingDiscard()) return;
   renderAssessment();
   if (!/^[A-Za-z0-9_-]{1,32}$/.test($('speaker-id').value)) {
@@ -623,7 +653,9 @@ function download(blob, name) {
 function csv(rows) {
   return '\uFEFF' + rows.map((row) => row.map((value) => `"${String(value ?? '').replaceAll('"', '""')}"`).join(',')).join('\r\n') + '\r\n';
 }
-async function exportZip() {
+async function exportZip(toDrive = false) {
+  if (state.busy && !$('export-dialog').open) return;
+  if (ratingDirty()) { error('担当者評価を保存するか、変更を戻してからデータを保存してください。'); return; }
   state.busy = true; updateControls();
   $('confirm-export').disabled = true; $('include-all').disabled = true;
   try {
@@ -632,6 +664,17 @@ async function exportZip() {
     const selected = new Set(Object.values(state.session.selected));
     const takes = state.takes.filter((take) => all || selected.has(take.id));
     if (!takes.length) throw new Error('保存対象がありません。録音するか、未採用テイクを含めてください。');
+    if (state.unsaved) throw new Error('端末に未保存の録音があります。先にWAVを保存してください。');
+    if (toDrive && (!drive.registered(state.session) || !$('drive-code').value.trim())) {
+      throw new Error('話者IDのクラウド登録と収録コードを確認してください。');
+    }
+    if (toDrive && takes.reduce((sum, take) => sum + take.blob.size + (take.originalWave?.blob.size || 0), 0) > drive.maxBytes) {
+      throw new Error('録音が128 MiBを超えています。採用テイクのみで送信するか、端末にZIPを保存してください。');
+    }
+    const signature = JSON.stringify([state.session, all, takes.map(({ blob, originalWave, ...metadata }) => metadata)]);
+    if (toDrive && drive.cache?.signature === signature) {
+      await sendDriveZip(drive.cache.blob, takes.length); return;
+    }
     const manifest = [['speaker_id', 'session_id', 'sentence_id', 'condition', 'take', 'selected', 'wav_path', 'text', 'sample_rate', 'samples', 'duration_sec', 'mumbling_rating', 'note', 'recorded_at', 'rms_dbfs', 'peak', 'clipped_samples', 'tail_trim_sec', 'original_wav_path', 'original_duration_sec',
       'take_id', 'mumbling_label', 'rating_source', 'rater_id', 'rated_at', 'rating_scale_version', 'rating_status']];
     for (const take of takes) {
@@ -658,7 +701,7 @@ async function exportZip() {
     zip.file('LABELS.txt', 'mumbling_label: operator-assigned ordinal level 1-5, not an objective or automatic score.\nH/M is the requested speaking condition, independent of the observed rating.\nEmpty label means unrated, NOT level 0 or clear speech.\nmumbling_rating retains legacy participant self-ratings only. Do not use it as an operator label.\nmanifest.csv includes per-take labels, rater_id, rated_at and scale version. pairs.csv includes h_/m_ labels for the selected takes and labels_complete.\nsession.json retains assessmentHistory. Labels apply only to audio/ WAVs, not originals/ backups.\n');
     zip.file('script.txt', state.script.source_text);
     zip.file('session.json', JSON.stringify({
-      ...state.session, exportedAt: new Date().toISOString(), appVersion: '1.1.0-public',
+      ...state.session, exportedAt: new Date().toISOString(), appVersion: '1.2.0-public',
       scriptVersion: state.script.version, exportedScriptSha256: state.script.script_sha256, referencePolicy: 'No reference audio is provided or loaded.',
       audioFormat: 'PCM16 mono WAV; browser AudioContext sample rate; no normalization; optional 0.3-second end trim with original preserved',
       alignment: 'Same text only. Recordings are not frame-aligned.',
@@ -675,8 +718,13 @@ async function exportZip() {
     const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' }, (metadata) => {
       $('export-status').textContent = `作成中 ${Math.round(metadata.percent)}%`;
     });
-    download(blob, `${state.session.speakerId}_${state.session.created.slice(0, 10)}_${state.session.id.slice(0, 8)}.zip`);
-    $('export-status').textContent = `${takes.length}テイクを書き出しました。ダウンロードしたZIPを確認してください。`;
+    if (toDrive) {
+      drive.cache = { signature, blob };
+      await sendDriveZip(blob, takes.length);
+    } else {
+      download(blob, `${state.session.speakerId}_${state.session.created.slice(0, 10)}_${state.session.id.slice(0, 8)}.zip`);
+      $('export-status').textContent = `${takes.length}テイクを書き出しました。ダウンロードしたZIPを確認してください。`;
+    }
   } catch (cause) { $('export-status').textContent = cause.message; report(cause); }
   finally {
     state.busy = false; updateControls();
@@ -720,6 +768,7 @@ function draw() {
 
 
 function bindEvents() {
+  $('drive-register').onclick = () => action(registerDriveSpeaker);
   $('new-session').onclick = () => action(newSession);
   $('session-select').onchange = () => action(() => selectSession($('session-select').value));
   $('speaker-id').onchange = () => action(async () => {
@@ -763,10 +812,10 @@ function bindEvents() {
     const complete = Object.keys(state.session.selected).length === recordingCount();
     await step(1);
     if (complete && !wasComplete) {
-      toast('全発話を採用しました。ZIPの保存を開始します。');
+      toast(drive.enabled ? '全発話を採用しました。Driveに送信して保存してください。' : '全発話を採用しました。ZIPの保存を開始します。');
       $('include-all').checked = true;
       showExport();
-      await exportZip();
+      if (!drive.enabled) await exportZip();
     }
   });
   $('trim-take-toggle').onchange = () => action(changeStopTrim);
@@ -793,9 +842,10 @@ function bindEvents() {
     else document.querySelectorAll('audio').forEach((other) => { if (other !== audio) other.pause(); });
   }));
   $('export-button').onclick = showExport;
-  $('confirm-export').onclick = exportZip;
+  $('confirm-export').onclick = () => { if (!state.busy) return exportZip(false); };
+  $('confirm-drive').onclick = () => { if (!state.busy) return exportZip(true); };
   window.addEventListener('beforeunload', (event) => {
-    if (isRecording() || state.unsaved || ratingDirty()) { event.preventDefault(); event.returnValue = ''; }
+    if (isRecording() || state.busy || state.unsaved || ratingDirty()) { event.preventDefault(); event.returnValue = ''; }
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && isRecording()) {

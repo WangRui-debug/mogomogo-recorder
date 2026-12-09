@@ -6,15 +6,17 @@
   <meta name="theme-color" content="#177467">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-src https://script.google.com https://*.googleusercontent.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>もごもご音声収録</title>
-  <link rel="stylesheet" href="styles.css?v=20261116-1">
+  <link rel="stylesheet" href="styles.css?v=20261209-1">
   <link rel="stylesheet" href="public.css?v=20261018-1">
   <script defer src="vendor/lucide.min.js"></script>
   <script defer src="vendor/jszip.min.js"></script>
   <link rel="stylesheet" href="spectrum.css?v=20261018-1">
   <script defer src="spectrum.js?v=20261018-1"></script>
-  <script defer src="app.js?v=20261116-1"></script>
+  <script defer src="drive-config.js?v=20261209-1"></script>
+  <script defer src="drive-upload.js?v=20261209-1"></script>
+  <script defer src="app.js?v=20261209-1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -28,6 +30,12 @@
         <div class="section-title"><h2>収録セッション</h2><button id="new-session" class="icon-button" title="新しいセッション" aria-label="新しいセッション"><i data-lucide="plus"></i></button></div>
         <label for="session-select">録音者・セッション</label><select id="session-select"></select>
         <label for="speaker-id">話者ID</label><input id="speaker-id" value="spk001" maxlength="32" pattern="[A-Za-z0-9_-]+" autocomplete="off" spellcheck="false">
+        <div class="drive-fields">
+          <label for="drive-code">収録コード</label><input id="drive-code" type="password" autocomplete="off" maxlength="128">
+          <button id="drive-register" class="button"><i data-lucide="cloud-check"></i><span>話者IDをクラウド登録</span></button>
+          <p id="drive-status" class="muted" role="status">Drive連携：管理者の設定待ち</p>
+          <p id="drive-receipt" class="muted"></p>
+        </div>
         <div class="progress-caption"><span>採用済み</span><strong id="progress-text">0 / 44</strong></div><progress id="progress" value="0" max="44"></progress>
       </section>
       <div class="list-heading"><h2>読み上げ原稿</h2><span><b class="h-text">H</b> / <b class="m-text">M</b></span></div>
@@ -106,9 +114,9 @@
       </div>
     </main>
   </div>
-  <dialog id="guide-dialog"><div class="dialog-title"><h2>収録のご案内</h2><button class="icon-button close-dialog" aria-label="閉じる"><i data-lucide="x"></i></button></div><p>同じ<span data-script-count>22</span>文を、ハキハキ発話（H）ともごもご発話（M）の2通りで読みます。原稿にはふりがなが付いています。</p><ol><li>読み方を確認し、担当者と短く練習します。</li><li>話者IDを確認し、マイクを接続します。</li><li>1文ずつ H → M の順で録音し、回聴して採用します。</li><li>全発話の採用後、ZIPのダウンロードが始まります。保存を確認し、担当者に渡してください。</li></ol><p>数字や住所も省略せず、HとMで同じ言葉・読み方にそろえてください。説明、練習、回聴、録り直しには別途時間がかかります。</p><p class="dialog-note">音声はこの端末のブラウザに保存され、サーバーには送信されません。この公開版にはログイン制限・Driveへの自動送信はありません。同じ端末・ブラウザで録音者を選ぶと回聴できます。ZIPが自動保存されない場合は「データを保存」を押してください。ブラウザのデータを削除する前に、必ずZIPを保存してください。</p><button class="button primary close-dialog">確認しました</button></dialog>
+  <dialog id="guide-dialog"><div class="dialog-title"><h2>収録のご案内</h2><button class="icon-button close-dialog" aria-label="閉じる"><i data-lucide="x"></i></button></div><p>同じ<span data-script-count>22</span>文を、ハキハキ発話（H）ともごもご発話（M）の2通りで読みます。原稿にはふりがなが付いています。</p><ol><li>読み方を確認し、担当者と短く練習します。</li><li>話者IDを入力します。Drive連携時は収録コードを入力し、話者IDをクラウド登録します。</li><li>1文ずつ H → M の順で録音し、担当者が回聴・評価して採用します。</li><li>「データを保存」からDriveへ送信します。Drive未設定の場合は端末にZIPを保存して担当者へ渡してください。</li></ol><p>数字や住所も省略せず、HとMで同じ言葉・読み方にそろえてください。説明、練習、回聴、録り直しには別途時間がかかります。</p><p class="dialog-note">録音はまずこの端末のブラウザに保存されます。「Driveに送信して保存」を押すと、音声・原稿・評価・話者IDを含むZIPを担当者のGoogle Driveに送信します。Googleへのログインは不要です。登録済みの話者IDは変更できません。送信完了までページを開いておき、ブラウザのデータを削除する前に保存を確認してください。</p><button class="button primary close-dialog">確認しました</button></dialog>
   <dialog id="practice-dialog"><div class="dialog-title"><h2>練習録音</h2><button class="icon-button close-dialog" aria-label="閉じる"><i data-lucide="x"></i></button></div><p>「今日は、よろしくお願いします。」</p><p class="muted">担当者と声の出し方を確認してください。練習音声は収録データに含まれません。</p><div class="practice-controls"><button id="practice-start" class="button primary"><i data-lucide="mic"></i>練習を録音</button><button id="practice-stop" class="button stop" hidden><i data-lucide="square"></i>停止</button></div><audio id="practice-audio" controls hidden></audio><div id="practice-state" role="status"></div></dialog>
-  <dialog id="export-dialog"><div class="dialog-title"><h2>収録データを保存</h2><button class="icon-button close-dialog" aria-label="閉じる"><i data-lucide="x"></i></button></div><p id="export-summary"></p><label class="check-label"><input id="include-all" type="checkbox" checked>採用していないテイクも含める</label><p class="dialog-note">WAV、発話条件、原稿、評価、採用状況をZIPにまとめます。保存後はZIPを担当者に渡してください。</p><button id="confirm-export" class="button primary"><i data-lucide="download"></i><span>ZIPをダウンロード</span></button><p id="export-status" role="status"></p></dialog>
+  <dialog id="export-dialog"><div class="dialog-title"><h2>収録データを保存</h2><button class="icon-button close-dialog" aria-label="閉じる"><i data-lucide="x"></i></button></div><p id="export-summary"></p><label class="check-label"><input id="include-all" type="checkbox" checked>採用していないテイクも含める</label><p class="dialog-note">送信先は担当者のGoogle Driveです。ZIPには音声・原稿・評価・話者IDが含まれます。送信完了までページを開いたままにしてください。端末の録音は送信後も残ります。</p><div class="export-actions"><button id="confirm-drive" class="button primary" hidden><i data-lucide="cloud-upload"></i><span>Driveに送信して保存</span></button><button id="confirm-export" class="button"><i data-lucide="download"></i><span>端末にZIPを保存</span></button></div><p id="export-status" role="status"></p></dialog>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>
