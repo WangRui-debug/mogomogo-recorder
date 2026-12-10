@@ -16,7 +16,7 @@
   <script defer src="spectrum.js?v=20261018-1"></script>
   <script defer src="drive-config.js?v=20261209-1"></script>
   <script defer src="drive-upload.js?v=20261209-1"></script>
-  <script defer src="app.js?v=20261209-1"></script>
+  <script defer src="app.js?v=20261210-1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -86,13 +86,6 @@
               <div class="take-row"><label class="check-label"><input id="trim-take-toggle" type="checkbox">末尾0.3秒を除く</label><button class="icon-button" id="download-original" title="未処理の原音を保存" aria-label="未処理の原音を保存"><i data-lucide="file-audio"></i></button></div>
               <p id="trim-status" class="muted" role="status"></p>
               <div id="quality-status" class="quality-status"></div>
-              <h3>もごもご度（担当者評価）</h3>
-              <div class="review-fields rating-fields">
-                <label>担当者ID<input id="rater-id" maxlength="32" autocomplete="off" placeholder="staff01"></label>
-                <label>発音の不明瞭さ<select id="rating" aria-describedby="rating-status"><option value="">未評価</option><option value="1">1 · ほぼ明瞭</option><option value="2">2 · 少し不明瞭</option><option value="3">3 · 中程度に不明瞭</option><option value="4">4 · かなり不明瞭</option><option value="5">5 · 非常に不明瞭</option></select></label>
-              </div>
-              <p id="legacy-rating" class="muted" hidden></p>
-              <div class="assessment-actions"><button id="save-rating" class="button"><i data-lucide="save"></i><span>評価を保存</span></button><span id="rating-status" class="muted" role="status">担当者評価：未評価</span></div>
               <div class="review-fields"><label>メモ（任意）<input id="take-note" maxlength="300" placeholder="読み間違い・周囲の音など"></label></div>
               <button id="accept-next" class="button primary"><i data-lucide="check"></i><span>採用して次へ</span><i data-lucide="arrow-right"></i></button>
             </div>
@@ -114,9 +107,9 @@
       </div>
     </main>
   </div>
-  <dialog id="guide-dialog"><div class="dialog-title"><h2>収録のご案内</h2><button class="icon-button close-dialog" aria-label="閉じる"><i data-lucide="x"></i></button></div><p>同じ<span data-script-count>22</span>文を、ハキハキ発話（H）ともごもご発話（M）の2通りで読みます。原稿にはふりがなが付いています。</p><ol><li>読み方を確認し、担当者と短く練習します。</li><li>話者IDを入力します。Drive連携時は収録コードを入力し、話者IDをクラウド登録します。</li><li>1文ずつ H → M の順で録音し、担当者が回聴・評価して採用します。</li><li>「データを保存」からDriveへ送信します。Drive未設定の場合は端末にZIPを保存して担当者へ渡してください。</li></ol><p>数字や住所も省略せず、HとMで同じ言葉・読み方にそろえてください。説明、練習、回聴、録り直しには別途時間がかかります。</p><p class="dialog-note">録音はまずこの端末のブラウザに保存されます。「Driveに送信して保存」を押すと、音声・原稿・評価・話者IDを含むZIPを担当者のGoogle Driveに送信します。Googleへのログインは不要です。登録済みの話者IDは変更できません。送信完了までページを開いておき、ブラウザのデータを削除する前に保存を確認してください。</p><button class="button primary close-dialog">確認しました</button></dialog>
+  <dialog id="guide-dialog"><div class="dialog-title"><h2>収録のご案内</h2><button class="icon-button close-dialog" aria-label="閉じる"><i data-lucide="x"></i></button></div><p>同じ<span data-script-count>22</span>文を、ハキハキ発話（H）ともごもご発話（M）の2通りで読みます。原稿にはふりがなが付いています。</p><ol><li>読み方を確認し、担当者と短く練習します。</li><li>話者IDを入力します。Drive連携時は収録コードを入力し、話者IDをクラウド登録します。</li><li>1文ずつ H → M の順で録音し、再生して確認し、「採用して次へ」を押します。</li><li>「データを保存」からDriveへ送信します。Drive未設定の場合は端末にZIPを保存して担当者へ渡してください。</li></ol><p>数字や住所も省略せず、HとMで同じ言葉・読み方にそろえてください。説明、練習、回聴、録り直しには別途時間がかかります。</p><p class="dialog-note">録音はまずこの端末のブラウザに保存されます。「Driveに送信して保存」を押すと、音声・原稿・話者IDを含むZIPを担当者のGoogle Driveに送信します。Googleへのログインは不要です。登録済みの話者IDは変更できません。送信完了までページを開いておき、ブラウザのデータを削除する前に保存を確認してください。</p><button class="button primary close-dialog">確認しました</button></dialog>
   <dialog id="practice-dialog"><div class="dialog-title"><h2>練習録音</h2><button class="icon-button close-dialog" aria-label="閉じる"><i data-lucide="x"></i></button></div><p>「今日は、よろしくお願いします。」</p><p class="muted">担当者と声の出し方を確認してください。練習音声は収録データに含まれません。</p><div class="practice-controls"><button id="practice-start" class="button primary"><i data-lucide="mic"></i>練習を録音</button><button id="practice-stop" class="button stop" hidden><i data-lucide="square"></i>停止</button></div><audio id="practice-audio" controls hidden></audio><div id="practice-state" role="status"></div></dialog>
-  <dialog id="export-dialog"><div class="dialog-title"><h2>収録データを保存</h2><button class="icon-button close-dialog" aria-label="閉じる"><i data-lucide="x"></i></button></div><p id="export-summary"></p><label class="check-label"><input id="include-all" type="checkbox" checked>採用していないテイクも含める</label><p class="dialog-note">送信先は担当者のGoogle Driveです。ZIPには音声・原稿・評価・話者IDが含まれます。送信完了までページを開いたままにしてください。端末の録音は送信後も残ります。</p><div class="export-actions"><button id="confirm-drive" class="button primary" hidden><i data-lucide="cloud-upload"></i><span>Driveに送信して保存</span></button><button id="confirm-export" class="button"><i data-lucide="download"></i><span>端末にZIPを保存</span></button></div><p id="export-status" role="status"></p></dialog>
+  <dialog id="export-dialog"><div class="dialog-title"><h2>収録データを保存</h2><button class="icon-button close-dialog" aria-label="閉じる"><i data-lucide="x"></i></button></div><p id="export-summary"></p><label class="check-label"><input id="include-all" type="checkbox" checked>採用していないテイクも含める</label><p class="dialog-note">送信先は担当者のGoogle Driveです。ZIPには音声・原稿・話者IDが含まれます。送信完了までページを開いたままにしてください。端末の録音は送信後も残ります。</p><div class="export-actions"><button id="confirm-drive" class="button primary" hidden><i data-lucide="cloud-upload"></i><span>Driveに送信して保存</span></button><button id="confirm-export" class="button"><i data-lucide="download"></i><span>端末にZIPを保存</span></button></div><p id="export-status" role="status"></p></dialog>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>
