@@ -27,6 +27,8 @@ def main():
         ])
         context = browser.new_context(viewport={'width': 1440, 'height': 1050}, accept_downloads=True)
         page = context.new_page()
+        # A stale cloud configuration must not re-enable uploads in this release.
+        page.add_init_script("window.RECORDER_DRIVE_CONFIG = {endpoint: 'https://script.google.com/macros/s/disabled-test/exec'}")
         errors = []
         requests = []
         page.on('request', lambda req: requests.append((req.method, req.url)))
@@ -43,6 +45,9 @@ def main():
             .map(url => url.searchParams.get('v'))""")
         assert len(versions) == 4 + page.locator('link[href^="public.css"]').count() and all(versions), versions
         page.locator('#guide-dialog .primary').click()
+        expect(page.locator('#drive-code, #drive-register, #confirm-drive')).to_have_count(0)
+        expect(page.locator('script[src*="drive-"]')).to_have_count(0)
+        assert page.evaluate('typeof RecorderDrive') == 'undefined'
         page.locator('#trim-stop-toggle').uncheck()
         page.wait_for_function('() => document.querySelectorAll(".sentence-item").length === 22')
         assert page.locator('#sentence-text ruby').count() > 0

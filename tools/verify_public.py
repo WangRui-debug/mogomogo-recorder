@@ -55,6 +55,11 @@ def main():
     assert hashlib.sha256(source).hexdigest() == script['script_sha256']
     assert source.decode('utf-8') == script['source_text']
     assert 'noindex' in (SITE / 'index.html').read_text(encoding='utf-8')
+    html = (SITE / 'index.html').read_text(encoding='utf-8')
+    app = (SITE / 'app.js').read_text(encoding='utf-8')
+    assert "frame-src 'none'" in html
+    assert not any(marker in html for marker in ['drive-upload.js', 'drive-config.js', 'confirm-drive', 'drive-code', 'drive-register'])
+    assert not any(marker in app for marker in ['RecorderDrive', 'sendDriveZip', 'toDrive'])
     config = (SITE / 'drive-config.js').read_text(encoding='utf-8')
     assert re.fullmatch(r"//[^\n]*\nwindow.RECORDER_DRIVE_CONFIG = Object.freeze\(\{ endpoint: '(?:https://script\.google\.com/macros/s/[A-Za-z0-9_-]+/exec)?' \}\);\n", config), 'Public Drive configuration must contain only a deployment URL, never credentials.'
     print(f'PASS: {len(actual)} public assets, 22 sentences plus legacy 15-sentence script, no reference recordings or private assets.')
